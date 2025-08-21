@@ -1,0 +1,7 @@
+.idea/
+.gradle/
+gradle/
+build/
+namenode/
+gradlew
+gradlew.bat

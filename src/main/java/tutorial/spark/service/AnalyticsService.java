@@ -7,6 +7,7 @@ import org.apache.spark.sql.SparkSession;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -24,24 +25,24 @@ public class AnalyticsService {
 
     public List<CityCountResult> getCountByCity() throws IOException {
 
-        URL url = new URL("https://jsonplaceholder.typicode.com/users");
-        String json = new String(url.openStream().readAllBytes(), StandardCharsets.UTF_8);
+        final URL url = new URL("https://jsonplaceholder.typicode.com/users");
+        try (final InputStream inputStream = url.openStream()) {
+            final String json = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+            Dataset<Row> df = spark.read().json(spark.createDataset(
+                    List.of(json),
+                    Encoders.STRING()
+            ));
+            final Dataset<Row> dfWithCity = df.withColumn("city", col("address.city"));
+            final Dataset<Row> countByCity = dfWithCity.groupBy("city").count();
+            List<Row> rows = countByCity.collectAsList();  // все збираємо на driver
+            List<CityCountResult> results = new ArrayList<>();
 
-        Dataset<Row> df = spark.read().json(spark.createDataset(
-                List.of(json),
-                Encoders.STRING()
-        ));
+            for (Row row : rows) {
+                results.add(new CityCountResult(row.getAs("city"), (long) row.getAs("count")));
+            }
 
-        final Dataset<Row> dfWithCity = df.withColumn("city", col("address.city"));
-        final Dataset<Row> countByCity = dfWithCity.groupBy("city").count();
-        List<Row> rows = countByCity.collectAsList();  // все збираємо на driver
-        List<CityCountResult> results = new ArrayList<>();
-
-        for (Row row : rows) {
-            results.add(new CityCountResult(row.getAs("city"), (long) row.getAs("count")));
+            return results;
         }
-
-        return results;
     }
 
 }

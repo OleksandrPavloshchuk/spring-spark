@@ -3,5 +3,6 @@
 gradle/
 build/
 namenode/
+datanode/
 gradlew
 gradlew.bat
